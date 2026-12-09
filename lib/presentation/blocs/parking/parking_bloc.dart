@@ -9,9 +9,9 @@ class ParkingBloc extends Bloc<ParkingEvent, ParkingState> {
   final ParkingRepository _repository;
   StreamSubscription<Position>? _positionSubscription;
 
-  ParkingBloc({required ParkingRepository repository})
-      : _repository = repository,
-        super(const ParkingState()) {    on<ParkingInitialized>(_onInitialized);
+  ParkingBloc({required this._repository})
+      : super(const ParkingState()) {
+    on<ParkingInitialized>(_onInitialized);
     on<LocationRefreshed>(_onLocationRefreshed);
     on<ParkingSaved>(_onParkingSaved);
     on<NavigationStarted>(_onNavigationStarted);
@@ -70,7 +70,7 @@ class ParkingBloc extends Bloc<ParkingEvent, ParkingState> {
     try {
       final position = await _repository.getCurrentPosition();
       emit(state.copyWith(
-        status: ParkingStatus.idle,
+        status: state.hasSavedSpot ? ParkingStatus.details : ParkingStatus.idle,
         currentLat: position.latitude,
         currentLng: position.longitude,
         clearError: true,
@@ -124,13 +124,17 @@ class ParkingBloc extends Bloc<ParkingEvent, ParkingState> {
 
     // Start listening to position updates
     await _positionSubscription?.cancel();
-    _positionSubscription =
-        _repository.getPositionStream().listen((position) {
-      add(UserPositionUpdated(
-        latitude: position.latitude,
-        longitude: position.longitude,
-      ));
-    });
+    _positionSubscription = _repository.getPositionStream().listen(
+      (position) {
+        add(UserPositionUpdated(
+          latitude: position.latitude,
+          longitude: position.longitude,
+        ));
+      },
+      onError: (_) {
+        // GPS/location stream errors are surfaced by DeviceStatusMonitor.
+      },
+    );
   }
 
   void _onUserPositionUpdated(

@@ -8,10 +8,12 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:park_locator/core/constants/app_constants.dart';
 import 'package:park_locator/core/theme/app_theme.dart';
+import 'package:park_locator/presentation/blocs/device_status/device_status_cubit.dart';
 import 'package:park_locator/presentation/blocs/parking/parking_bloc.dart';
 import 'package:park_locator/presentation/blocs/parking/parking_event.dart';
 import 'package:park_locator/presentation/blocs/parking/parking_state.dart';
 import 'package:park_locator/presentation/widgets/compass_button.dart';
+import 'package:park_locator/presentation/widgets/device_status_monitor.dart';
 import 'package:park_locator/presentation/widgets/map_action_button.dart';
 import 'package:park_locator/presentation/widgets/parking_marker_widget.dart';
 import 'package:park_locator/presentation/widgets/user_location_dot.dart';
@@ -307,6 +309,13 @@ class _NavigateToCarScreenState extends State<NavigateToCarScreen> {
                       child: MapActionButton(
                         icon: Icons.my_location_rounded,
                         onTap: () {
+                          if (context
+                              .read<DeviceStatusCubit>()
+                              .state
+                              .isGpsDisabled) {
+                            DeviceStatusMonitor.checkAndPromptGps(context);
+                            return;
+                          }
                           if (userPoint != null) {
                             _mapController.move(
                               userPoint,

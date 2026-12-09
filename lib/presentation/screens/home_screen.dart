@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:park_locator/presentation/blocs/device_status/device_status_cubit.dart';
 import 'package:park_locator/presentation/blocs/parking/parking_state.dart';
 import 'package:park_locator/presentation/blocs/parking/parking_bloc.dart';
 import 'package:park_locator/presentation/blocs/parking/parking_event.dart';
@@ -82,11 +83,17 @@ class _HomeScreenState extends State<HomeScreen> {
         return const NavigateToCarScreen(key: ValueKey('navigate'));
 
       case ParkingStatus.error:
+        final cleanMessage = (state.errorMessage ?? 'Something went wrong')
+            .replaceFirst('Exception: ', '');
         return _ErrorScreen(
           key: const ValueKey('error'),
-          message: state.errorMessage ?? 'Something went wrong',
-          onRetry: () =>
-              context.read<ParkingBloc>().add(const ParkingInitialized()),
+          message: cleanMessage,
+          onRetry: () {
+            context.read<DeviceStatusCubit>().refreshStatus();
+            context.read<ParkingBloc>().add(const ParkingInitialized());
+          },
+          onOpenSettings: () =>
+              context.read<DeviceStatusCubit>().openLocationSettings(),
         );
     }
   }
@@ -97,11 +104,20 @@ class _HomeScreenState extends State<HomeScreen> {
 class _ErrorScreen extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
+  final VoidCallback onOpenSettings;
 
-  const _ErrorScreen({super.key, required this.message, required this.onRetry});
+  const _ErrorScreen({
+    super.key,
+    required this.message,
+    required this.onRetry,
+    required this.onOpenSettings,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final isGpsDisabled =
+        context.select((DeviceStatusCubit cubit) => cubit.state.isGpsDisabled);
+
     return Scaffold(
       backgroundColor: AppTheme.surfaceWhite,
       body: SafeArea(
@@ -116,9 +132,9 @@ class _ErrorScreen extends StatelessWidget {
                 size: 64,
               ),
               const SizedBox(height: 20),
-              const Text(
-                'Location Unavailable',
-                style: TextStyle(
+              Text(
+                isGpsDisabled ? 'GPS is Disabled' : 'Location Unavailable',
+                style: const TextStyle(
                   color: AppTheme.textPrimary,
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
@@ -134,12 +150,34 @@ class _ErrorScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 32),
+              if (isGpsDisabled) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: onOpenSettings,
+                    icon: const Icon(Icons.settings_rounded, size: 18),
+                    label: const Text('OPEN LOCATION SETTINGS'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: onRetry,
-                  child: const Text('Try Again'),
-                ),
+                child: isGpsDisabled
+                    ? OutlinedButton(
+                        onPressed: onRetry,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: const Text('Try Again'),
+                      )
+                    : ElevatedButton(
+                        onPressed: onRetry,
+                        child: const Text('Try Again'),
+                      ),
               ),
             ],
           ),
