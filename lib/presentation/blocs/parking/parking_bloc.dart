@@ -92,6 +92,14 @@ class ParkingBloc extends Bloc<ParkingEvent, ParkingState> {
     emit(state.copyWith(status: ParkingStatus.saving));
     try {
       final photoPath = await _repository.capturePhoto();
+      if (photoPath == null || photoPath.isEmpty) {
+        emit(state.copyWith(
+          status:
+              state.hasSavedSpot ? ParkingStatus.details : ParkingStatus.idle,
+        ));
+        return;
+      }
+
       final spot = await _repository.saveParking(
         latitude: state.currentLat!,
         longitude: state.currentLng!,
